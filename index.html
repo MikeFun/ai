@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>抽取装盘活动</title>
+  <style>
+    :root {
+      --bg1: #0f1535;
+      --bg2: #1f2c77;
+      --gold: #ffd56b;
+      --card: rgba(255,255,255,.12);
+      --text: #f3f6ff;
+      --accent: #43d9ff;
+      --danger: #ff6b88;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      background: radial-gradient(1200px 800px at 10% 10%, #2a3ec7 0%, var(--bg1) 45%),
+                  linear-gradient(135deg, var(--bg1), var(--bg2));
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+    }
+    .wrap {
+      width: min(460px, 100%);
+      border-radius: 20px;
+      padding: 18px 16px 22px;
+      background: rgba(10,16,42,.48);
+      box-shadow: 0 12px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12);
+      backdrop-filter: blur(8px);
+    }
+    h1 {
+      margin: 6px 0 14px;
+      text-align: center;
+      font-size: 24px;
+      letter-spacing: 1px;
+      color: var(--gold);
+      text-shadow: 0 2px 8px rgba(0,0,0,.4);
+    }
+    .subtitle {
+      text-align: center;
+      margin-bottom: 12px;
+      opacity: .9;
+      font-size: 13px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .item {
+      border: 1px solid rgba(255,255,255,.2);
+      background: var(--card);
+      border-radius: 14px;
+      min-height: 92px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px;
+      transition: all .2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .item::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, transparent, rgba(255,255,255,.12), transparent);
+      transform: translateX(-120%);
+      transition: transform .6s ease;
+    }
+    .item.active {
+      border-color: var(--gold);
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 0 0 2px rgba(255,213,107,.3), 0 10px 18px rgba(0,0,0,.25);
+      background: rgba(255,213,107,.18);
+    }
+    .item.active::after { transform: translateX(120%); }
+    .emoji { font-size: 22px; margin-bottom: 5px; }
+    .name { font-weight: 700; font-size: 14px; }
+    .desc { opacity: .85; font-size: 12px; margin-top: 2px; }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 10px;
+      font-size: 15px;
+      font-weight: 700;
+      color: white;
+      cursor: pointer;
+      transition: transform .15s ease, opacity .2s ease;
+    }
+    button:active { transform: translateY(1px) scale(.99); }
+    #drawBtn { background: linear-gradient(135deg, var(--accent), #4e74ff); }
+    #resetBtn { background: linear-gradient(135deg, var(--danger), #ff8b6d); }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+
+    .result {
+      margin-top: 14px;
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,.12);
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 14px;
+    }
+    .result strong { color: var(--gold); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>🎉 抽取装盘活动</h1>
+    <div class="subtitle">点击“开始抽取”，从 9 个奖品中随机抽取 1 个</div>
+
+    <section id="prizeGrid" class="grid" aria-label="奖品列表"></section>
+
+    <div class="actions">
+      <button id="drawBtn">开始抽取</button>
+      <button id="resetBtn">重置</button>
+    </div>
+
+    <div id="result" class="result">准备就绪，祝你好运！</div>
+  </main>
+
+  <script>
+    const prizes = [
+      { name: "一等奖", desc: "智能手表", emoji: "⌚" },
+      { name: "二等奖", desc: "蓝牙耳机", emoji: "🎧" },
+      { name: "三等奖", desc: "便携音箱", emoji: "🔊" },
+      { name: "四等奖", desc: "保温杯", emoji: "🥤" },
+      { name: "五等奖", desc: "充电宝", emoji: "🔋" },
+      { name: "六等奖", desc: "机械键盘", emoji: "⌨️" },
+      { name: "七等奖", desc: "电影票", emoji: "🎬" },
+      { name: "八等奖", desc: "咖啡券", emoji: "☕" },
+      { name: "九等奖", desc: "谢谢参与", emoji: "🎁" }
+    ];
+
+    const grid = document.getElementById("prizeGrid");
+    const drawBtn = document.getElementById("drawBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const result = document.getElementById("result");
+
+    prizes.forEach((p, i) => {
+      const card = document.createElement("article");
+      card.className = "item";
+      card.dataset.index = i;
+      card.innerHTML = `
+        <div class="emoji">${p.emoji}</div>
+        <div class="name">${p.name}</div>
+        <div class="desc">${p.desc}</div>
+      `;
+      grid.appendChild(card);
+    });
+
+    let drawing = false;
+    let timer = null;
+
+    function clearActive() {
+      document.querySelectorAll(".item").forEach(el => el.classList.remove("active"));
+    }
+
+    drawBtn.addEventListener("click", () => {
+      if (drawing) return;
+      drawing = true;
+      drawBtn.disabled = true;
+      result.textContent = "抽取中，请稍候...";
+
+      const cards = [...document.querySelectorAll(".item")];
+      let current = 0;
+      let count = 0;
+      const stopAt = Math.floor(Math.random() * prizes.length);
+      const totalCycles = prizes.length * 3 + stopAt;
+
+      timer = setInterval(() => {
+        clearActive();
+        cards[current % prizes.length].classList.add("active");
+        current++;
+        count++;
+
+        if (count > totalCycles) {
+          clearInterval(timer);
+          const win = prizes[stopAt];
+          clearActive();
+          cards[stopAt].classList.add("active");
+          result.innerHTML = `恭喜你抽中了：<strong>${win.name} · ${win.desc}</strong> ${win.emoji}`;
+          drawing = false;
+          drawBtn.disabled = false;
+        }
+      }, 120);
+    });
+
+    resetBtn.addEventListener("click", () => {
+      if (timer) clearInterval(timer);
+      drawing = false;
+      drawBtn.disabled = false;
+      clearActive();
+      result.textContent = "已重置，可以再次抽取。";
+    });
+  </script>
+</body>
+</html>
